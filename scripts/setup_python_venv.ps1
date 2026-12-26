@@ -11,6 +11,17 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $resolvedVenvPath = Join-Path $projectRoot $VenvPath
 $resolvedRequirementsPath = Join-Path $projectRoot $RequirementsPath
+$localEnvPath = Join-Path $projectRoot ".env"
+$envExamplePath = Join-Path $projectRoot ".env.example"
+
+if (-not (Test-Path -LiteralPath $localEnvPath)) {
+    if (-not (Test-Path -LiteralPath $envExamplePath)) {
+        throw "No se encontró la plantilla de configuración '$envExamplePath'."
+    }
+
+    Copy-Item -LiteralPath $envExamplePath -Destination $localEnvPath
+    Write-Host "Se creó .env desde .env.example. Configura sus valores locales antes de iniciar la aplicación."
+}
 
 if ([string]::IsNullOrWhiteSpace($PythonCommand)) {
     if (Get-Command py -ErrorAction SilentlyContinue) {

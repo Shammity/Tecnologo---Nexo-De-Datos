@@ -138,6 +138,7 @@ def registrar_cambio_para_sincronizacion(response):
     if (
         request.path.startswith('/api/')
         and request.path != '/api/actualizaciones/estado'
+        and request.path != '/api/auth/login'
         and request.method in {'POST', 'PUT', 'PATCH', 'DELETE'}
         and 200 <= response.status_code < 300
         and session.get('user_id')

@@ -2,7 +2,8 @@
 param(
     [string]$Password = "",
     [int]$Port = 5432,
-    [string]$SchemaBackupPath = "scripts\database\initial_schema.dump"
+    [string]$SchemaBackupPath = "scripts\database\initial_schema.dump",
+    [switch]$SeedDevelopmentData
 )
 
 $ErrorActionPreference = "Stop"
@@ -100,6 +101,37 @@ try {
     }
     else {
         Write-Host "La estructura de PostgreSQL ya está creada; no se cargaron datos."
+    }
+
+    if ($SeedDevelopmentData) {
+        $venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path -LiteralPath $venvPython)) {
+            throw "No se encontró Python en '$venvPython'. Ejecuta primero scripts\setup_python_venv.ps1."
+        }
+
+        $oldDbHost = $env:DB_HOST
+        $oldDbPort = $env:DB_PORT
+        $oldDbName = $env:DB_NAME
+        $oldDbUser = $env:DB_USER
+        $oldDbPassword = $env:DB_PASSWORD
+        try {
+            $env:DB_HOST = "localhost"
+            $env:DB_PORT = "$Port"
+            $env:DB_NAME = $databaseName
+            $env:DB_USER = $databaseUser
+            $env:DB_PASSWORD = $Password
+            & $venvPython (Join-Path $projectRoot "scripts\database\seed_local_dev.py") --apply
+            if ($LASTEXITCODE -ne 0) {
+                throw "No fue posible crear los datos sintéticos locales."
+            }
+        }
+        finally {
+            $env:DB_HOST = $oldDbHost
+            $env:DB_PORT = $oldDbPort
+            $env:DB_NAME = $oldDbName
+            $env:DB_USER = $oldDbUser
+            $env:DB_PASSWORD = $oldDbPassword
+        }
     }
 
     Write-Host ""

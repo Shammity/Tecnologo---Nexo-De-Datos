@@ -318,23 +318,32 @@ app.MapPost("/api/auth/login", async (
     HttpContext httpContext,
     CancellationToken cancellationToken) =>
 {
-    var user = await queries.AuthenticateAsync(request.Email, request.Password, cancellationToken);
-    if (user is null)
+    var attempt = await queries.AuthenticateAsync(request.Email, request.Password, cancellationToken);
+    if (attempt.User is null)
     {
-        return Results.Json(new { error = "Email o contraseña incorrectos" }, statusCode: StatusCodes.Status401Unauthorized);
+        var error = app.Environment.IsDevelopment()
+            ? attempt.Failure switch
+            {
+                LoginFailure.UserNotFound => "El usuario no existe.",
+                LoginFailure.InvalidPassword => "La contraseña es incorrecta.",
+                LoginFailure.AccountInactive => "La cuenta existe, pero está inactiva.",
+                _ => "Email o contraseña incorrectos"
+            }
+            : "Email o contraseña incorrectos";
+        return Results.Json(new { error }, statusCode: StatusCodes.Status401Unauthorized);
     }
 
     await httpContext.SignInAsync(
         CookieAuthenticationDefaults.AuthenticationScheme,
-        user.Principal,
-        user.Properties);
+        attempt.User.Principal,
+        attempt.User.Properties);
 
     return Results.Ok(new
     {
         status = "ok",
-        user_id = user.User.IdUsuario,
-        user_name = $"{user.User.Nombre} {user.User.Apellido}",
-        user_role = user.User.NombreRol
+        user_id = attempt.User.User.IdUsuario,
+        user_name = $"{attempt.User.User.Nombre} {attempt.User.User.Apellido}",
+        user_role = attempt.User.User.NombreRol
     });
 });
 

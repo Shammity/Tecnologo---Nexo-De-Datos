@@ -93,4 +93,14 @@ public sealed record AuthenticatedUser(
     ClaimsPrincipal Principal,
     AuthenticationProperties Properties);
 
+public enum LoginFailure
+{
+    None,
+    UserNotFound,
+    InvalidPassword,
+    AccountInactive
+}
+
+public sealed record AuthenticationAttempt(AuthenticatedUser? User, LoginFailure Failure);
+
 public sealed record RegistrationResult(bool IsSuccess, int? UserId, string? Error);

@@ -12,7 +12,7 @@ namespace ProyectoGrado.Api.Modules.Auth;
 
 public sealed class AuthQueries(PostgresConnectionFactory factory)
 {
-    public async Task<AuthenticatedUser?> AuthenticateAsync(
+    public async Task<AuthenticationAttempt> AuthenticateAsync(
         string email,
         string password,
         CancellationToken cancellationToken)
@@ -22,7 +22,7 @@ public sealed class AuthQueries(PostgresConnectionFactory factory)
                    r.nombre_rol, u.is_activo, u.created_at, u.contrasena_hash
             FROM usuarios u
             JOIN roles r ON r.id_rol = u.id_rol
-            WHERE u.correo = $1 AND u.is_activo = TRUE
+            WHERE u.correo = $1
             """;
 
         await using var connection = await factory.OpenConnectionAsync(cancellationToken);
@@ -32,13 +32,18 @@ public sealed class AuthQueries(PostgresConnectionFactory factory)
 
         if (!await reader.ReadAsync(cancellationToken))
         {
-            return null;
+            return new AuthenticationAttempt(null, LoginFailure.UserNotFound);
+        }
+
+        if (!reader.GetBoolean(6))
+        {
+            return new AuthenticationAttempt(null, LoginFailure.AccountInactive);
         }
 
         var hash = reader.GetString(8);
         if (!BCrypt.Net.BCrypt.Verify(password, hash))
         {
-            return null;
+            return new AuthenticationAttempt(null, LoginFailure.InvalidPassword);
         }
 
         var user = ReadUser(reader);
@@ -52,10 +57,12 @@ public sealed class AuthQueries(PostgresConnectionFactory factory)
             new Claim(ClaimTypes.Role, user.NombreRol)
         };
 
-        return new AuthenticatedUser(
-            user,
-            new ClaimsPrincipal(new ClaimsIdentity(claims, "ProyectoGradoCookie")),
-            new AuthenticationProperties { IsPersistent = true });
+        return new AuthenticationAttempt(
+            new AuthenticatedUser(
+                user,
+                new ClaimsPrincipal(new ClaimsIdentity(claims, "ProyectoGradoCookie")),
+                new AuthenticationProperties { IsPersistent = true }),
+            LoginFailure.None);
     }
 
     public async Task<RegistrationResult> RegisterAsync(
